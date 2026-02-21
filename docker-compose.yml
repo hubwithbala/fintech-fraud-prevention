@@ -1,0 +1,77 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  # ------------------------------------------
+  # 1. DATABASE (PostgreSQL)
+  # ------------------------------------------
+  db:
+    image: postgres:15-alpine
+    container_name: fintech-postgres
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - fintech-network
+
+  # ------------------------------------------
+  # 2. ML ENGINE (Python / FastAPI)
+  # ------------------------------------------
+  ml-engine:
+    build: ./ml-engine
+    container_name: fintech-ml-engine
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "8000:8000"
+    networks:
+      - fintech-network
+
+  # ------------------------------------------
+  # 3. BACKEND GATEWAY (Node.js / Express)
+  # ------------------------------------------
+  backend:
+    build: ./backend
+    container_name: fintech-backend
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "5000:5000"
+    depends_on:
+      - db
+      - ml-engine
+    networks:
+      - fintech-network
+
+  # ------------------------------------------
+  # 4. FRONTEND (Next.js / React)
+  # ------------------------------------------
+  frontend:
+    build: ./frontend
+    container_name: fintech-frontend
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - fintech-network
+
+# ------------------------------------------
+# NETWORK & VOLUMES
+# ------------------------------------------
+networks:
+  fintech-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+    # This ensures your database data isn't deleted when you restart Docker!

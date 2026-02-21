@@ -1,0 +1,61 @@
+// backend/prisma/schema.prisma
+
+model User {
+  id            String        @id @default(uuid())
+  email         String        @unique
+  passwordHash  String
+  baseLocation  String        // Used for anomaly detection
+  transactions  Transaction[]
+  devices       Device[]
+}
+
+model Device {
+  id              String   @id @default(uuid())
+  userId          String
+  fingerprintHash String   // Browser/hardware fingerprint
+  deviceType      String
+  osBrowser       String
+  trustScore      Int      @default(50) // Bonus: Device trust
+  user            User     @relation(fields: [userId], references: [id])
+}
+
+model Transaction {
+  id            String      @id @default(uuid())
+  userId        String
+  amount        Float
+  recipientInfo String
+  status        TxStatus    @default(PENDING) // PENDING, SUCCESS, FAILED, BLOCKED
+  ipAddress     String
+  geolocation   String
+  timestamp     DateTime    @default(now())
+  
+  riskScore     RiskScore?
+  fraudLog      FraudLog?
+  user          User        @relation(fields: [userId], references: [id])
+}
+
+model RiskScore {
+  id            String      @id @default(uuid())
+  transactionId String      @unique
+  ruleScore     Float
+  mlScore       Float
+  finalScore    Float
+  riskLevel     RiskLevel   // LOW, MEDIUM, HIGH
+  explainability String?    // JSON reason for score
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+}
+
+model FraudLog {
+  id            String      @id @default(uuid())
+  transactionId String      @unique
+  ipAddress     String
+  location      String
+  deviceType    String
+  browserInfo   String
+  timestamp     DateTime    @default(now())
+  actionTaken   String      // e.g., "BLOCKED_PRE_AUTH"
+  transaction   Transaction @relation(fields: [transactionId], references: [id])
+}
+
+enum TxStatus { PENDING SUCCESS FAILED BLOCKED }
+enum RiskLevel { LOW MEDIUM HIGH }
